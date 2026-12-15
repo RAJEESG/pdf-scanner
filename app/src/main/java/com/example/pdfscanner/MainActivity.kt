@@ -16,6 +16,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.EditDocument
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
@@ -37,6 +39,8 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -122,21 +126,49 @@ fun PdfScannerScreen() {
         }
     }
 
+    var selectedTab by remember { mutableIntStateOf(0) }
+
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("PDF Scanner", fontWeight = FontWeight.SemiBold) }
+                title = {
+                    Text(
+                        if (selectedTab == 0) "PDF Scanner" else "PDF Reader & Editor",
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             )
+        },
+        bottomBar = {
+            NavigationBar {
+                NavigationBarItem(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    icon = { Icon(Icons.Default.DocumentScanner, contentDescription = null) },
+                    label = { Text("Scanner") }
+                )
+                NavigationBarItem(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    icon = { Icon(Icons.Default.EditDocument, contentDescription = null) },
+                    label = { Text("Reader & Edit") }
+                )
+            }
         }
     ) { paddingValues ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
         ) {
+            if (selectedTab == 0) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
             Icon(
                 imageVector = Icons.Default.DocumentScanner,
                 contentDescription = null,
@@ -279,6 +311,10 @@ fun PdfScannerScreen() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+                }
+            } else {
+                PdfReaderEditorScreen()
+            }
         }
     }
 }
@@ -297,7 +333,7 @@ private fun sanitizePdfFileName(rawName: String): String {
     return "$base.pdf"
 }
 
-private fun savePdfToDownloads(context: Context, sourceUri: Uri, rawName: String) {
+internal fun savePdfToDownloads(context: Context, sourceUri: Uri, rawName: String) {
     val fileName = sanitizePdfFileName(rawName)
     try {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -352,7 +388,7 @@ private fun copyToCacheForShare(context: Context, sourceUri: Uri, rawName: Strin
     )
 }
 
-private fun sharePdfToWhatsApp(context: Context, sourceUri: Uri, rawName: String) {
+internal fun sharePdfToWhatsApp(context: Context, sourceUri: Uri, rawName: String) {
     try {
         val shareUri = copyToCacheForShare(context, sourceUri, rawName)
         val whatsAppPackages = listOf("com.whatsapp", "com.whatsapp.w4b")
@@ -377,7 +413,7 @@ private fun sharePdfToWhatsApp(context: Context, sourceUri: Uri, rawName: String
     }
 }
 
-private fun sharePdfGeneric(context: Context, sourceUri: Uri, rawName: String) {
+internal fun sharePdfGeneric(context: Context, sourceUri: Uri, rawName: String) {
     try {
         val shareUri = copyToCacheForShare(context, sourceUri, rawName)
         val intent = Intent(Intent.ACTION_SEND).apply {
