@@ -38,6 +38,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -89,6 +90,7 @@ fun PdfScannerScreen() {
     var scannedPdfUri by remember { mutableStateOf<Uri?>(null) }
     var pageCount by remember { mutableIntStateOf(0) }
     var statusMessage by remember { mutableStateOf("Ready to scan documents") }
+    var documentName by remember { mutableStateOf(defaultDocumentName()) }
 
     val scannerOptions = remember {
         GmsDocumentScannerOptions.Builder()
@@ -110,6 +112,7 @@ fun PdfScannerScreen() {
             if (pdf != null) {
                 scannedPdfUri = pdf.uri
                 pageCount = pdf.pageCount
+                documentName = defaultDocumentName()
                 statusMessage = "Scanned ${pdf.pageCount} page(s) in high quality"
             } else {
                 statusMessage = "No PDF generated"
@@ -208,12 +211,23 @@ fun PdfScannerScreen() {
                             )
                         }
 
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        OutlinedTextField(
+                            value = documentName,
+                            onValueChange = { documentName = it },
+                            label = { Text("Document Name") },
+                            singleLine = true,
+                            suffix = { Text(".pdf") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
                         Spacer(modifier = Modifier.height(16.dp))
 
                         Button(
                             onClick = {
                                 scannedPdfUri?.let { uri ->
-                                    savePdfToDownloads(context, uri)
+                                    savePdfToDownloads(context, uri, documentName)
                                 }
                             },
                             modifier = Modifier.fillMaxWidth()
@@ -228,7 +242,7 @@ fun PdfScannerScreen() {
                         Button(
                             onClick = {
                                 scannedPdfUri?.let { uri ->
-                                    sharePdfToWhatsApp(context, uri)
+                                    sharePdfToWhatsApp(context, uri, documentName)
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(
@@ -247,7 +261,7 @@ fun PdfScannerScreen() {
                         OutlinedButton(
                             onClick = {
                                 scannedPdfUri?.let { uri ->
-                                    sharePdfGeneric(context, uri)
+                                    sharePdfGeneric(context, uri, documentName)
                                 }
                             },
                             modifier = Modifier.fillMaxWidth()
@@ -269,13 +283,22 @@ fun PdfScannerScreen() {
     }
 }
 
-private fun buildPdfFileName(): String {
+private fun defaultDocumentName(): String {
     val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
-    return "Scan_$timestamp.pdf"
+    return "Scan_$timestamp"
 }
 
-private fun savePdfToDownloads(context: Context, sourceUri: Uri) {
-    val fileName = buildPdfFileName()
+private fun sanitizePdfFileName(rawName: String): String {
+    val cleaned = rawName.trim()
+        .replace(Regex("[\\\\/:*?\"<>|]"), "_")
+        .removeSuffix(".pdf")
+        .trim()
+    val base = if (cleaned.isNotEmpty()) cleaned else defaultDocumentName()
+    return "$base.pdf"
+}
+
+private fun savePdfToDownloads(context: Context, sourceUri: Uri, rawName: String) {
+    val fileName = sanitizePdfFileName(rawName)
     try {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
@@ -314,8 +337,8 @@ private fun savePdfToDownloads(context: Context, sourceUri: Uri) {
     }
 }
 
-private fun copyToCacheForShare(context: Context, sourceUri: Uri): Uri {
-    val fileName = buildPdfFileName()
+private fun copyToCacheForShare(context: Context, sourceUri: Uri, rawName: String): Uri {
+    val fileName = sanitizePdfFileName(rawName)
     val cacheFile = File(context.cacheDir, fileName)
     context.contentResolver.openInputStream(sourceUri)?.use { input ->
         FileOutputStream(cacheFile).use { out ->
@@ -329,9 +352,9 @@ private fun copyToCacheForShare(context: Context, sourceUri: Uri): Uri {
     )
 }
 
-private fun sharePdfToWhatsApp(context: Context, sourceUri: Uri) {
+private fun sharePdfToWhatsApp(context: Context, sourceUri: Uri, rawName: String) {
     try {
-        val shareUri = copyToCacheForShare(context, sourceUri)
+        val shareUri = copyToCacheForShare(context, sourceUri, rawName)
         val whatsAppPackages = listOf("com.whatsapp", "com.whatsapp.w4b")
 
         for (pkg in whatsAppPackages) {
@@ -348,15 +371,15 @@ private fun sharePdfToWhatsApp(context: Context, sourceUri: Uri) {
         }
 
         // Fallback to standard share sheet if WhatsApp is not installed
-        sharePdfGeneric(context, sourceUri)
+        sharePdfGeneric(context, sourceUri, rawName)
     } catch (e: Exception) {
         Toast.makeText(context, "Share failed: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
     }
 }
 
-private fun sharePdfGeneric(context: Context, sourceUri: Uri) {
+private fun sharePdfGeneric(context: Context, sourceUri: Uri, rawName: String) {
     try {
-        val shareUri = copyToCacheForShare(context, sourceUri)
+        val shareUri = copyToCacheForShare(context, sourceUri, rawName)
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "application/pdf"
             putExtra(Intent.EXTRA_STREAM, shareUri)
