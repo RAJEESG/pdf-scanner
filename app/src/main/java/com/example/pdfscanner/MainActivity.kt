@@ -29,7 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.EditDocument
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
@@ -150,7 +150,7 @@ fun PdfScannerScreen() {
                 NavigationBarItem(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
-                    icon = { Icon(Icons.Default.EditDocument, contentDescription = null) },
+                    icon = { Icon(Icons.Default.Description, contentDescription = null) },
                     label = { Text("Reader & Edit") }
                 )
             }
